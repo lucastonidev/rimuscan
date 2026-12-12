@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rimuscan — Histórico</title>
+  <link rel="stylesheet" href="../styles/reset/base.css" />
+  <link rel="stylesheet" href="../styles/components/header.css" />
+  <link rel="stylesheet" href="../styles/components/buttons.css" />
+  <link rel="stylesheet" href="../styles/components/alerts.css" />
+  <link rel="stylesheet" href="../styles/pages/history.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-area">
+         <img src="../img/logo.png" alt="Logo do Rimuscan" class="logo-slot" />
+        <div class="brand-text">
+          <h1>rimuscan</h1>
+          <p>Projetos escaneados e prompts gerados recentemente</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Navegação principal">
+        <a class="nav-link" href="./index.html">Scanner</a>
+        <a class="nav-link active" href="./history.html">Histórico</a>
+        <a class="nav-link" href="./settings.html">Configurações</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="btn-clear-history" class="btn btn-danger" type="button">Limpar histórico</button>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <div id="history-alert" class="top-alert top-alert-success" role="alert"></div>
+      <div id="history-list" class="history-list"></div>
+      <div class="status-bar">
+        <span id="history-status">Mostrando até os últimos 25 registros locais.</span>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="../js/pages/history.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>rimuscan — Configurações</title>
+  <link rel="stylesheet" href="../styles/reset/base.css" />
+  <link rel="stylesheet" href="../styles/components/header.css" />
+  <link rel="stylesheet" href="../styles/components/buttons.css" />
+  <link rel="stylesheet" href="../styles/components/alerts.css" />
+  <link rel="stylesheet" href="../styles/pages/settings.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-area">
+         <img src="../img/logo.png" alt="Logo do Rimuscan" class="logo-slot" />
+        <div class="brand-text">
+          <h1>rimuscan</h1>
+          <p>Regras de exclusão, exportação e preferências</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Navegação principal">
+        <a class="nav-link" href="./index.html">Scanner</a>
+        <a class="nav-link" href="./history.html">Histórico</a>
+        <a class="nav-link active" href="./settings.html">Configurações</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a href="./index.html" class="btn btn-secondary">Voltar ao Scanner</a>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <section class="card-sector">
+        <h2>Exportação e Separação por Pasta</h2>
+        <p class="card-desc">
+          Quando ativado, o rimuscan gera o arquivo principal <code>rimuscan-(pasta-pai).md</code> e separa os arquivos de código por pasta no padrão <code>rimuscan-(pasta-pai)-(subpasta).md</code>.
+        </p>
+
+        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.86rem;">
+          <input id="chk-split-by-folder" type="checkbox" style="width: auto; accent-color: var(--accent);" />
+          <span>Separar arquivos gerados por pasta</span>
+        </label>
+      </section>
+
+      <section class="card-sector">
+        <h2>Pastas e Arquivos Excluídos</h2>
+        <p class="card-desc">
+          Adicione nomes exatos de pastas ou arquivos (ex.: <code>dist</code>, <code>assets</code>, <code>.env</code>) ou sufixos com curinga (ex.: <code>*.log</code>, <code>*.min.js</code>).
+        </p>
+
+        <div class="add-rule-row">
+          <input
+            id="input-ignore-pattern"
+            type="text"
+            placeholder="Digite o nome da pasta ou arquivo (ex.: public, *.map)..."
+          />
+          <button id="btn-add-pattern" class="btn btn-primary" type="button">Adicionar</button>
+        </div>
+
+        <div id="patterns-list" class="tags-grid"></div>
+      </section>
+
+      <section class="card-sector">
+        <h2>Limite Padrão de Tokens</h2>
+        <p class="card-desc">
+          Define o valor inicial de alerta de corte ao abrir o scanner.
+        </p>
+        <input id="input-default-tokens" type="number" min="1000" step="1000" value="32000" style="max-width: 220px;" />
+      </section>
+
+      <div class="actions-footer">
+        <button id="btn-reset-config" class="btn btn-secondary" type="button">Restaurar padrões</button>
+      </div>
+
+      <div class="status-bar">
+        <span id="settings-status">Alterações são guardadas automaticamente e aplicadas nos próximos escaneamentos e exportações.</span>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="../js/pages/settings.js"></script>
+</body>
+</html>

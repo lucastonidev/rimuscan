@@ -1,0 +1,49 @@
+.cutoff-banner {
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 0.81rem;
+  line-height: 1.4;
+  border: 1px solid transparent;
+}
+
+.cutoff-ok {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+
+.cutoff-warning {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.cutoff-danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.top-alert {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  display: none;
+}
+
+.top-alert.is-visible {
+  display: block;
+}
+
+.top-alert-success {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: #bbf7d0;
+}
+
+.status-bar {
+  font-size: 0.79rem;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}

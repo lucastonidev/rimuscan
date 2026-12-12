@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rimuscan — Scanner & Prompt</title>
+  <link rel="stylesheet" href="../styles/reset/base.css" />
+  <link rel="stylesheet" href="../styles/components/header.css" />
+  <link rel="stylesheet" href="../styles/components/buttons.css" />
+  <link rel="stylesheet" href="../styles/components/alerts.css" />
+  <link rel="stylesheet" href="../styles/components/file-picker.css" />
+  <link rel="stylesheet" href="../styles/pages/index.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-area">
+        <img src="../img/logo.png" alt="Logo do Rimuscan" class="logo-slot" />
+        <div class="brand-text">
+          <h1>rimuscan</h1>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Navegação principal">
+        <a class="nav-link active" href="./index.html">Scanner</a>
+        <a class="nav-link" href="./history.html">Histórico</a>
+        <a class="nav-link" href="./settings.html">Configurações</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="btn-select-folder" class="btn btn-primary" type="button">Selecionar pasta</button>
+      </div>
+    </header>
+
+    <main class="sectors-stack">
+      <div id="scanner-alert" class="top-alert top-alert-success" role="alert"></div>
+      <!-- SETOR 1 -->
+      <section class="sector">
+        <div class="sector-header">
+          <span class="sector-title">1. Contexto & Economia</span>
+          <span id="split-mode-badge" class="sector-badge">Saída: arquivo único</span>
+        </div>
+
+        <div class="field">
+          <label>Pasta atual</label>
+          <div id="folder-path" class="path-box">Nenhuma pasta selecionada</div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="mode-select">Objetivo do prompt</label>
+            <select id="mode-select"></select>
+          </div>
+
+          <div class="field">
+            <label for="ai-preset-select">Perfil de limite alvo (IA)</label>
+            <div class="preset-row">
+              <select id="ai-preset-select">
+                <option value="32000">Gemini (alvo seguro ~32k tok)</option>
+                <option value="32000_ds">DeepSeek (alvo seguro ~32k tok)</option>
+                <option value="32000_qwen">Qwen (alvo seguro ~32k tok)</option>
+                <option value="16000">Envio curto (~16k tok)</option>
+                <option value="custom">Personalizado...</option>
+              </select>
+              <input
+                id="custom-token-limit"
+                type="number"
+                min="1000"
+                step="1000"
+                value="32000"
+                style="display: none; width: 110px;"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Opções para poupar tokens</label>
+          <div class="options-box">
+            <label class="check-option">
+              <input id="opt-include-tree" type="checkbox" checked />
+              <span>Incluir árvore de pastas</span>
+            </label>
+            <label class="check-option">
+              <input id="opt-remove-breaks" type="checkbox" />
+              <span>Remover quebras de linha</span>
+            </label>
+            <label class="check-option">
+              <input id="opt-collapse-spaces" type="checkbox" />
+              <span>Tirar espaços extras</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="user-goal">O que você quer resolver agora?</label>
+          <textarea
+            id="user-goal"
+            rows="3"
+            placeholder="Descreva o erro, tarefa ou dúvida específica..."
+          ></textarea>
+        </div>
+      </section>
+
+      <!-- SETOR 2 -->
+      <section class="sector">
+        <div class="sector-header">
+          <span class="sector-title">2. Arquivos & Pastas</span>
+          <span class="sector-badge"><strong id="selected-count">0</strong> selecionados</span>
+        </div>
+
+        <div class="files-toolbar">
+          <div class="search-box" style="flex: 1; min-width: 220px;">
+            <span class="search-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </span>
+            <input
+              id="file-search"
+              type="search"
+              placeholder="Pesquisar arquivo ou pasta..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="files-actions">
+            <button id="btn-select-all" class="btn btn-ghost" type="button">Marcar legíveis</button>
+            <button id="btn-clear-all" class="btn btn-ghost" type="button">Limpar</button>
+          </div>
+        </div>
+
+        <div id="file-list" class="file-list">
+          <p class="empty-state">Selecione uma pasta para visualizar a estrutura e escolher arquivos.</p>
+        </div>
+      </section>
+
+      <!-- SETOR 3 -->
+      <section class="sector">
+        <div class="sector-header">
+          <span class="sector-title">3. Prompt Gerado</span>
+          <div class="metrics">
+            <span>~<strong id="token-estimate">0</strong> tokens</span>
+            <span id="char-estimate">0 chars</span>
+          </div>
+        </div>
+
+        <div class="output-toolbar">
+          <div class="output-actions">
+            <button id="btn-generate" class="btn btn-primary" type="button" disabled>Gerar prompt</button>
+            <button id="btn-go-directory" class="btn btn-secondary" type="button">Ir ao diretório</button>
+            <button id="btn-copy" class="btn btn-secondary" type="button" disabled>Copiar</button>
+            <button id="btn-save" class="btn btn-secondary" type="button" disabled>Salvar arquivos</button>
+          </div>
+        </div>
+
+        <div id="cutoff-banner" class="cutoff-banner cutoff-ok">
+          Defina um limite alvo e gere um prompt para verificar risco de corte.
+        </div>
+
+        <textarea
+          id="prompt-output"
+          class="prompt-output"
+          placeholder="O prompt pronto para colar no chat aparecerá aqui..."
+        ></textarea>
+
+        <div class="status-bar">
+          <span id="status-bar">Pronto.</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="../js/pages/index.js"></script>
+</body>
+</html>
