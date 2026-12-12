@@ -20,7 +20,6 @@ O **rimuscan** lê a estrutura de pastas e arquivos de texto de um projeto local
 | :---: | :---: | :---: |
 | ![Tela do Scanner](./docs/screenshots/scanner.png) | ![Tela de Configurações](./docs/screenshots/settings.png) | ![Tela de Histórico](./docs/screenshots/history.png) |
 
-> Substitua os caminhos em `./assets/...` e `./docs/screenshots/...` pelos arquivos reais do seu repositório.
 
 ---
 
