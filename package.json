@@ -3,11 +3,6 @@
   "version": "0.1.0",
   "description": "Scanner de projetos com interface Electron e gerador de prompts para IA",
   "main": "src/main/main.js",
-  "directories": {
-    "test": "tests",
-    "buildResources": "build",
-    "output": "dist"
-  },
   "scripts": {
     "start": "electron src/main/main.js",
     "build:portable": "electron-builder --win portable",
@@ -26,6 +21,10 @@
   "build": {
     "appId": "com.rimuscan.app",
     "productName": "rimuscan",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
     "files": [
       "src/**/*",
       "package.json"
@@ -38,7 +37,7 @@
       }
     ],
     "win": {
-      "icon": "build/icon.ico",
+      "icon": "assets/icon.ico",
       "target": [
         "portable"
       ]
@@ -47,7 +46,7 @@
       "artifactName": "${productName}-${version}-portable.${ext}"
     },
     "linux": {
-      "icon": "build/icon.png",
+      "icon": "assets/icon.png",
       "target": [
         "AppImage"
       ],
