@@ -24,7 +24,7 @@ jobs:
         run: npm ci
 
       - name: Gerar build portátil (teste)
-        run: npm run build:portable
+        run: npm run build:portable -- --publish never
 
       - name: Enviar artefato de teste
         uses: actions/upload-artifact@v4
