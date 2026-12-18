@@ -1,0 +1,91 @@
+.generated-files-bar {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.pkg-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pkg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.79rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.pkg-tab:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.pkg-tab.is-active {
+  border-color: var(--accent);
+  background: rgba(139, 92, 246, 0.16);
+  color: var(--text);
+}
+
+.pkg-icon {
+  color: var(--file-color);
+  flex-shrink: 0;
+}
+
+.pkg-icon.is-folder {
+  color: var(--folder-color);
+}
+
+.pkg-name {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pkg-tokens {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.pkg-tab.is-active .pkg-tokens {
+  color: #ddd6fe;
+}
+
+.pkg-active-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.pkg-active-label strong {
+  color: var(--text);
+}
+
+.pkg-active-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

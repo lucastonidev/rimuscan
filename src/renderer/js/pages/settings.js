@@ -5,6 +5,12 @@ class SettingsPageController {
 
     this.els = {
       chkSplitByFolder: document.getElementById("chk-split-by-folder"),
+      chkScanSubfolder: document.getElementById("chk-scan-subfolder"),
+      chkOverwriteFiles: document.getElementById("chk-overwrite-files"),
+      inputOutputDir: document.getElementById("input-output-dir"),
+      btnSelectOutputDir: document.getElementById("btn-select-output-dir"),
+      btnOpenOutputDir: document.getElementById("btn-open-output-dir"),
+      btnClearOutputDir: document.getElementById("btn-clear-output-dir"),
       inputPattern: document.getElementById("input-ignore-pattern"),
       btnAddPattern: document.getElementById("btn-add-pattern"),
       patternsList: document.getElementById("patterns-list"),
@@ -27,6 +33,15 @@ class SettingsPageController {
       if (!target) return;
 
       switch (target.id) {
+        case "btn-select-output-dir":
+          this.selectOutputDir();
+          break;
+        case "btn-open-output-dir":
+          this.openOutputDir();
+          break;
+        case "btn-clear-output-dir":
+          this.clearOutputDir();
+          break;
         case "btn-add-pattern":
           this.addPattern();
           break;
@@ -58,6 +73,14 @@ class SettingsPageController {
       this.scheduleAutoSave("Separação por pasta atualizada.");
     });
 
+    this.els.chkScanSubfolder.addEventListener("change", () => {
+      this.scheduleAutoSave("Organização por subpasta de scan atualizada.");
+    });
+
+    this.els.chkOverwriteFiles.addEventListener("change", () => {
+      this.scheduleAutoSave("Política de sobrescrita atualizada.");
+    });
+
     this.els.inputDefaultTokens.addEventListener("input", () => {
       this.scheduleAutoSave("Limite padrão de tokens atualizado.", 300);
     });
@@ -72,6 +95,9 @@ class SettingsPageController {
     this.patterns = [...(cfg.ignorePatterns || [])];
     this.els.inputDefaultTokens.value = cfg.defaultMaxTokens || 32000;
     this.els.chkSplitByFolder.checked = Boolean(cfg.splitByFolder);
+    this.els.chkScanSubfolder.checked = Boolean(cfg.createScanSubfolder);
+    this.els.chkOverwriteFiles.checked = cfg.overwriteFiles !== false;
+    this.syncOutputDirUI(cfg.outputDir || "");
     this.renderPatterns();
   }
 
@@ -118,6 +144,39 @@ class SettingsPageController {
       .join("");
   }
 
+  syncOutputDirUI(dirPath) {
+    const clean = (dirPath || "").trim();
+    this.els.inputOutputDir.value = clean;
+    this.els.btnOpenOutputDir.disabled = !clean;
+    this.els.btnClearOutputDir.disabled = !clean;
+  }
+
+  async selectOutputDir() {
+    const selected = await window.rimuscan.selectFolder();
+    if (!selected) return;
+    this.syncOutputDirUI(selected);
+    await this.persistConfig("Pasta fixa de destino salva.");
+  }
+
+  async clearOutputDir() {
+    this.syncOutputDirUI("");
+    await this.persistConfig(
+      "Pasta fixa removida. O diálogo de salvamento voltará a ser exibido.",
+    );
+  }
+
+  async openOutputDir() {
+    const targetDir = this.els.inputOutputDir.value.trim();
+    if (!targetDir) return;
+    const res = await window.rimuscan.openDirectory(targetDir);
+    if (res?.opened) {
+      this.els.status.textContent = `Pasta aberta: ${targetDir}`;
+    } else {
+      this.els.status.textContent =
+        res?.error || "Não foi possível abrir a pasta fixa.";
+    }
+  }
+
   async persistConfig(
     feedbackMsg = "Configurações guardadas automaticamente.",
   ) {
@@ -130,9 +189,13 @@ class SettingsPageController {
       ignorePatterns: this.patterns,
       defaultMaxTokens,
       splitByFolder: this.els.chkSplitByFolder.checked,
+      createScanSubfolder: this.els.chkScanSubfolder.checked,
+      overwriteFiles: this.els.chkOverwriteFiles.checked,
+      outputDir: this.els.inputOutputDir.value.trim(),
     });
 
     this.patterns = [...(saved.ignorePatterns || this.patterns)];
+    this.syncOutputDirUI(saved.outputDir || "");
     this.els.status.textContent = feedbackMsg;
   }
 
@@ -142,6 +205,9 @@ class SettingsPageController {
     this.patterns = [...(cfg.ignorePatterns || [])];
     this.els.inputDefaultTokens.value = cfg.defaultMaxTokens || 32000;
     this.els.chkSplitByFolder.checked = Boolean(cfg.splitByFolder);
+    this.els.chkScanSubfolder.checked = Boolean(cfg.createScanSubfolder);
+    this.els.chkOverwriteFiles.checked = cfg.overwriteFiles !== false;
+    this.syncOutputDirUI(cfg.outputDir || "");
     this.renderPatterns();
     this.els.status.textContent = "Configurações restauradas para o padrão.";
   }

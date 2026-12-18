@@ -43,6 +43,16 @@
           <input id="chk-split-by-folder" type="checkbox" style="width: auto; accent-color: var(--accent);" />
           <span>Separar arquivos gerados por pasta</span>
         </label>
+
+        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.86rem;">
+          <input id="chk-scan-subfolder" type="checkbox" style="width: auto; accent-color: var(--accent);" />
+          <span>Criar subpasta por scan dentro da pasta fixa</span>
+        </label>
+
+        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.86rem;">
+          <input id="chk-overwrite-files" type="checkbox" checked style="width: auto; accent-color: var(--accent);" />
+          <span>Sobrescrever arquivos existentes ao reescanear o mesmo projeto</span>
+        </label>
       </section>
 
       <section class="card-sector">
@@ -61,6 +71,25 @@
         </div>
 
         <div id="patterns-list" class="tags-grid"></div>
+      </section>
+
+      <section class="card-sector">
+        <h2>Pasta Fixa de Destino (Output Padrão)</h2>
+        <p class="card-desc">
+          Quando definida, os arquivos <code>.md</code> gerados são salvos diretamente nesta pasta sem abrir a janela de diálogo. Se ficar vazia, o rimuscan perguntará onde salvar a cada exportação.
+        </p>
+
+        <div class="output-dir-row">
+          <input
+            id="input-output-dir"
+            type="text"
+            readonly
+            placeholder="Nenhuma pasta fixa definida (perguntar onde salvar via diálogo)"
+          />
+          <button id="btn-select-output-dir" class="btn btn-primary" type="button">Escolher pasta</button>
+          <button id="btn-open-output-dir" class="btn btn-secondary" type="button" disabled>Abrir pasta</button>
+          <button id="btn-clear-output-dir" class="btn btn-ghost" type="button" disabled>Limpar</button>
+        </div>
       </section>
 
       <section class="card-sector">

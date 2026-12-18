@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld("rimuscan", {
   resetConfig: () => ipcRenderer.invoke("config:reset"),
   getHistory: () => ipcRenderer.invoke("history:get"),
   clearHistory: () => ipcRenderer.invoke("history:clear"),
+  clearProjectCache: (rootPath) =>
+    ipcRenderer.invoke("cache:clear-project", rootPath),
   openDirectory: (targetPath) =>
     ipcRenderer.invoke("dialog:open-directory", targetPath),
 });

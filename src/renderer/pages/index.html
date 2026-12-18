@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../styles/components/buttons.css" />
   <link rel="stylesheet" href="../styles/components/alerts.css" />
   <link rel="stylesheet" href="../styles/components/file-picker.css" />
+  <link rel="stylesheet" href="../styles/components/generated-files.css" />
   <link rel="stylesheet" href="../styles/pages/index.css" />
 </head>
 <body>
@@ -89,6 +90,28 @@
               <input id="opt-collapse-spaces" type="checkbox" />
               <span>Tirar espaços extras</span>
             </label>
+            <label class="check-option" title="Reenvia o código completo mesmo para arquivos inalterados desde o último envio">
+              <input id="opt-ignore-cache" type="checkbox" />
+              <span>Ignorar cache (reenviar tudo)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Postura e formato da resposta da IA (combináveis)</label>
+          <div class="options-box">
+            <label class="check-option" title="Agrupa alterações por arquivo com trechos pontuais, lista novos arquivos/pastas e sugere comandos shell">
+              <input id="opt-chat-mode" type="checkbox" />
+              <span>Modo Chat / Navegador (edição pontual)</span>
+            </label>
+            <label class="check-option" title="Aponta arquivo, linha/trecho e causa raiz antes de gerar código completo">
+              <input id="opt-diagnose-first" type="checkbox" />
+              <span>Diagnóstico primeiro / só apontar</span>
+            </label>
+            <label class="check-option" title="Evita reescrever arquivos inteiros ou mudar padrões fora do escopo">
+              <input id="opt-minimal-diff" type="checkbox" />
+              <span>Mínimo diff / cirúrgico</span>
+            </label>
           </div>
         </div>
 
@@ -126,6 +149,9 @@
           </div>
 
           <div class="files-actions">
+            <button class="btn btn-ghost" type="button" data-preset="core">Só Core</button>
+            <button class="btn btn-ghost" type="button" data-preset="ui">Só UI</button>
+            <button class="btn btn-ghost" type="button" data-preset="config">Config/Build</button>
             <button id="btn-select-all" class="btn btn-ghost" type="button">Marcar legíveis</button>
             <button id="btn-clear-all" class="btn btn-ghost" type="button">Limpar</button>
           </div>
@@ -143,6 +169,8 @@
           <div class="metrics">
             <span>~<strong id="token-estimate">0</strong> tokens</span>
             <span id="char-estimate">0 chars</span>
+            <span id="cache-savings" style="display: none;"></span>
+            <span id="filter-savings" style="display: none;"></span>
           </div>
         </div>
 
@@ -150,14 +178,17 @@
           <div class="output-actions">
             <button id="btn-generate" class="btn btn-primary" type="button" disabled>Gerar prompt</button>
             <button id="btn-go-directory" class="btn btn-secondary" type="button">Ir ao diretório</button>
-            <button id="btn-copy" class="btn btn-secondary" type="button" disabled>Copiar</button>
-            <button id="btn-save" class="btn btn-secondary" type="button" disabled>Salvar arquivos</button>
+            <button id="btn-copy" class="btn btn-secondary" type="button" disabled>Copiar tudo</button>
+            <button id="btn-save" class="btn btn-secondary" type="button" disabled>Salvar tudo</button>
+            <button id="btn-clear-cache" class="btn btn-ghost" type="button" disabled>Limpar cache</button>
           </div>
         </div>
 
         <div id="cutoff-banner" class="cutoff-banner cutoff-ok">
           Defina um limite alvo e gere um prompt para verificar risco de corte.
         </div>
+
+        <div id="generated-files-bar" class="generated-files-bar"></div>
 
         <textarea
           id="prompt-output"

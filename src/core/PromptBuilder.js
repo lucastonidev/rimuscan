@@ -36,6 +36,38 @@ class PromptBuilder {
         instruction:
           "Resuma o estado atual do código enviado, o que já está encaminhado e quais são os próximos passos lógicos para continuar o desenvolvimento.",
       },
+      agent: {
+        label: "Gerar prompt para Agente",
+        instruction:
+          "Com base nos arquivos fornecidos e na demanda informada, gere um briefing operacional estruturado e pronto para execução autônoma por um agente de código (ex.: Claude Code, Antigravity, OpenCode). Organize explicitamente em: " +
+          "1) Objetivo e escopo da tarefa; " +
+          "2) Arquivos alvo (a criar ou modificar e o que muda em cada um); " +
+          "3) Arquivos apenas de referência (leitura/consulta para manter padrões e contratos, sem edição); " +
+          "4) Restrições e o que não tocar (módulos, dependências, contratos públicos ou comportamentos que devem permanecer intactos); " +
+          "5) Critérios de validação (testes, comandos, verificações manuais ou cenários esperados para considerar a tarefa concluída). " +
+          "Baseie-se apenas no código fornecido e na demanda descrita; não invente caminhos, funções ou comandos inexistentes.",
+      },
+    };
+
+    this.rules = {
+      standard: [
+        "- Seja direto, técnico e objetivo. Não invente arquivos, caminhos ou funções que não existem no contexto acima.",
+      ],
+      browserChat: {
+        label: "Modo Chat / Navegador (edição pontual)",
+        instruction:
+          "Responda de forma concisa. Agrupe as alterações por arquivo alvo mostrando apenas os trechos modificados (com contexto mínimo para localizar onde aplicar), liste explicitamente eventuais novos arquivos ou pastas a criar e sugira comandos shell úteis coerentes com a estrutura e os scripts/dependências do projeto.",
+      },
+      diagnoseFirst: {
+        label: "Diagnóstico primeiro",
+        instruction:
+          "Antes de escrever ou propor código completo, aponte exatamente o(s) arquivo(s), linha(s) ou trecho(s) envolvido(s) e explique a causa raiz do comportamento.",
+      },
+      minimalDiff: {
+        label: "Mínimo diff / cirúrgico",
+        instruction:
+          "Altere apenas o necessário ao escopo; não reescreva arquivos inteiros nem mude padrões fora do escopo.",
+      },
     };
   }
 
@@ -67,22 +99,23 @@ class PromptBuilder {
     { collapseSpaces = false, removeLineBreaks = false } = {},
   ) {
     if (!text) return "";
+    if (!collapseSpaces && !removeLineBreaks) return text;
+
     let result = text;
 
     if (collapseSpaces) {
       result = result.replace(/[^\S\r\n]+/g, " ");
       result = result.replace(/ *\n */g, "\n");
+      result = result.replace(/\n{3,}/g, "\n\n");
     }
 
     if (removeLineBreaks) {
       result = result.replace(/[\r\n]+/g, " ");
+      result = result.replace(/[^\S\r\n]{2,}/g, " ");
     }
 
-    if (collapseSpaces || removeLineBreaks) {
-      result = result.replace(/\s{2,}/g, " ").trim();
-    }
-
-    return result;
+    result = result.trim();
+    return result.length < text.length ? result : text;
   }
 
   getRiskLevel(ratio) {
@@ -123,10 +156,13 @@ class PromptBuilder {
     }
   }
 
-  formatFileBlocks(files, savingOpts) {
+  formatFileBlocks(files, savingOpts, { ignoreCache = false } = {}) {
     return files.map((file) => {
       if (file.skippedReason || file.content === null) {
         return `### \`${file.path}\`\n> *Ignorado no conteúdo:* ${file.skippedReason || "indisponível"}`;
+      }
+      if (!ignoreCache && file.unchanged) {
+        return `### \`${file.path}\`\n> *Sem alterações desde o último envio.* A versão enviada anteriormente nesta conversa continua válida.`;
       }
       const lang = file.extension === "none" ? "" : file.extension;
       const processedContent = this.applyTokenSaving(file.content, savingOpts);
@@ -149,6 +185,34 @@ class PromptBuilder {
     return groups;
   }
 
+  buildResponseGuidelines({
+    chatMode = false,
+    diagnoseFirst = false,
+    minimalDiff = false,
+  } = {}) {
+    const rules = [this.rules.standard[0]];
+
+    if (chatMode) {
+      rules.push(
+        `- **${this.rules.browserChat.label}:** ${this.rules.browserChat.instruction}`,
+      );
+    }
+
+    if (diagnoseFirst) {
+      rules.push(
+        `- **${this.rules.diagnoseFirst.label}:** ${this.rules.diagnoseFirst.instruction}`,
+      );
+    }
+
+    if (minimalDiff) {
+      rules.push(
+        "- **Mínimo diff / cirúrgico:** Faça apenas as alterações estritamente necessárias ao escopo solicitado. Não reescreva arquivos inteiros nem altere estilos, nomes, assinaturas ou padrões existentes fora do escopo.",
+      );
+    }
+
+    return `## Diretriz de Resposta\n${rules.join("\n")}`;
+  }
+
   build({
     projectName,
     mode = "architecture",
@@ -161,11 +225,21 @@ class PromptBuilder {
       includeTree = true,
       collapseSpaces = false,
       removeLineBreaks = false,
+      chatMode = false,
+      diagnoseFirst = false,
+      minimalDiff = false,
       splitByFolder = false,
+      ignoreCache = false,
       maxTokens = 32000,
     } = options;
 
     const savingOpts = { collapseSpaces, removeLineBreaks };
+    const cacheOpts = { ignoreCache: Boolean(ignoreCache) };
+    const responseGuidelines = this.buildResponseGuidelines({
+      chatMode,
+      diagnoseFirst,
+      minimalDiff,
+    });
     const modeConfig = this.modes[mode] || this.modes.architecture;
     const cleanGoal = (userGoal || "").trim();
 
@@ -200,9 +274,7 @@ class PromptBuilder {
             ? `## Pacotes de Arquivos Separados por Pasta\n${manifestList.join("\n")}`
             : "## Pacotes de Arquivos Separados por Pasta\n*Nenhum arquivo selecionado.*",
         );
-        headerSections.push(
-          "## Diretriz de Resposta\nSeja direto, técnico e objetivo. Não invente arquivos ou funções que não existem no contexto acima.",
-        );
+        headerSections.push(responseGuidelines);
 
         const mainContent = this.applyTokenSaving(
           headerSections.join("\n\n"),
@@ -216,7 +288,11 @@ class PromptBuilder {
         });
 
         for (const [folder, groupFiles] of groups.entries()) {
-          const blocks = this.formatFileBlocks(groupFiles, savingOpts);
+          const blocks = this.formatFileBlocks(
+            groupFiles,
+            savingOpts,
+            cacheOpts,
+          );
           const rawSection = [
             `# ${projectName} — Pasta: \`${folder}\``,
             `## Arquivos (${groupFiles.length})`,
@@ -237,7 +313,11 @@ class PromptBuilder {
       case false:
       default: {
         if (files.length > 0) {
-          const fileBlocks = this.formatFileBlocks(files, savingOpts);
+          const fileBlocks = this.formatFileBlocks(
+            files,
+            savingOpts,
+            cacheOpts,
+          );
           headerSections.push(
             `## Arquivos Selecionados\n\n${fileBlocks.join("\n\n")}`,
           );
@@ -247,9 +327,7 @@ class PromptBuilder {
           );
         }
 
-        headerSections.push(
-          "## Diretriz de Resposta\nSeja direto, técnico e objetivo. Não invente arquivos ou funções que não existem no contexto acima.",
-        );
+        headerSections.push(responseGuidelines);
 
         const singleContent = this.applyTokenSaving(
           headerSections.join("\n\n"),

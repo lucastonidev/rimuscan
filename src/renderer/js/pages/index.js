@@ -1,5 +1,6 @@
 import FileListView from "../components/FileListView.js";
 import CutoffAlert from "../components/CutoffAlert.js";
+import GeneratedFilesBar from "../components/GeneratedFilesBar.js";
 
 class ScannerPageController {
   constructor() {
@@ -8,7 +9,9 @@ class ScannerPageController {
       selectedPaths: new Set(),
       promptText: "",
       generatedFiles: [],
+      activeFileIndex: 0,
       splitByFolder: false,
+      defaultOutputDir: "",
       lastSavedDir: null,
     };
 
@@ -26,6 +29,10 @@ class ScannerPageController {
       optIncludeTree: document.getElementById("opt-include-tree"),
       optRemoveBreaks: document.getElementById("opt-remove-breaks"),
       optCollapseSpaces: document.getElementById("opt-collapse-spaces"),
+      optIgnoreCache: document.getElementById("opt-ignore-cache"),
+      optChatMode: document.getElementById("opt-chat-mode"),
+      optDiagnoseFirst: document.getElementById("opt-diagnose-first"),
+      optMinimalDiff: document.getElementById("opt-minimal-diff"),
       userGoal: document.getElementById("user-goal"),
       fileSearch: document.getElementById("file-search"),
       fileList: document.getElementById("file-list"),
@@ -35,10 +42,14 @@ class ScannerPageController {
       btnGenerate: document.getElementById("btn-generate"),
       btnCopy: document.getElementById("btn-copy"),
       btnSave: document.getElementById("btn-save"),
+      btnClearCache: document.getElementById("btn-clear-cache"),
       cutoffBanner: document.getElementById("cutoff-banner"),
+      generatedFilesBar: document.getElementById("generated-files-bar"),
       promptOutput: document.getElementById("prompt-output"),
       tokenEstimate: document.getElementById("token-estimate"),
       charEstimate: document.getElementById("char-estimate"),
+      cacheSavings: document.getElementById("cache-savings"),
+      filterSavings: document.getElementById("filter-savings"),
       statusBar: document.getElementById("status-bar"),
     };
 
@@ -47,7 +58,82 @@ class ScannerPageController {
       this.updateSelectedCounter(),
     );
 
+    this.generatedFilesBar = new GeneratedFilesBar(this.els.generatedFilesBar, {
+      onSelect: (index) => this.selectGeneratedFile(index),
+      onCopyItem: (index) => this.handleCopySingleFile(index),
+      onSaveItem: (index) => this.handleSaveSingleFile(index),
+    });
+
     this.init();
+  }
+
+  async handleCopySingleFile(index = this.state.activeFileIndex) {
+    const file = this.state.generatedFiles[index];
+    if (!file?.content) return;
+    await navigator.clipboard.writeText(file.content);
+    this.setStatus(`Arquivo "${file.fileName}" copiado!`);
+  }
+
+  async handleSaveSingleFile(index = this.state.activeFileIndex) {
+    const file = this.state.generatedFiles[index];
+    if (!file) return;
+
+    const res = await window.rimuscan.savePrompt({
+      content: file.content || "",
+      defaultName: file.fileName,
+    });
+
+    if (res?.saved) {
+      this.state.lastSavedDir = res.filePath.replace(/[/\\][^/\\]+$/, "");
+      this.setStatus(`Salvo em ${res.filePath}`);
+    } else {
+      this.setStatus("Salvamento cancelado.");
+    }
+  }
+
+  async handleCopyPrompt() {
+    const fullText =
+      this.state.generatedFiles.length > 0
+        ? this.buildCombinedPromptText()
+        : this.els.promptOutput.value;
+    if (!fullText) return;
+    await navigator.clipboard.writeText(fullText);
+    this.setStatus(
+      this.state.generatedFiles.length > 1
+        ? `Todos os ${this.state.generatedFiles.length} arquivos copiados!`
+        : "Conteúdo copiado para a área de transferência!",
+    );
+  }
+
+  async handleSaveBundle() {
+    if (this.state.generatedFiles.length === 0) return;
+
+    // Se o usuário editou manualmente no textarea no modo arquivo único, reflete a edição
+    if (this.state.generatedFiles.length === 1) {
+      this.state.generatedFiles[0].content = this.els.promptOutput.value;
+    }
+
+    const res = await window.rimuscan.saveBundle({
+      files: this.state.generatedFiles,
+      projectName: this.state.scanData?.projectName,
+    });
+
+    switch (Boolean(res?.saved)) {
+      case true:
+        this.state.lastSavedDir =
+          res.count > 1
+            ? res.targetPath
+            : res.targetPath.replace(/[/\\][^/\\]+$/, "");
+        this.setStatus(
+          res.count > 1
+            ? `${res.count} arquivos salvos em ${res.targetPath}`
+            : `Salvo em ${res.targetPath}`,
+        );
+        break;
+      default:
+        this.setStatus("Salvamento cancelado.");
+        break;
+    }
   }
 
   async init() {
@@ -78,6 +164,15 @@ class ScannerPageController {
     );
     this.els.btnCopy.addEventListener("click", () => this.handleCopyPrompt());
     this.els.btnSave.addEventListener("click", () => this.handleSaveBundle());
+    this.els.btnClearCache.addEventListener("click", () =>
+      this.handleClearCache(),
+    );
+
+    document.querySelectorAll("button[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () =>
+        this.applyPreset(btn.getAttribute("data-preset")),
+      );
+    });
 
     this.els.fileSearch.addEventListener("input", (e) => {
       this.fileListView.setSearchQuery(e.target.value);
@@ -106,13 +201,46 @@ class ScannerPageController {
     });
 
     this.els.promptOutput.addEventListener("input", (e) => {
-      this.state.promptText = e.target.value;
-      this.updateMetrics(this.state.promptText);
+      const value = e.target.value;
+      const activeFile = this.state.generatedFiles[this.state.activeFileIndex];
+
+      if (activeFile) {
+        activeFile.content = value;
+        activeFile.approxTokens = Math.ceil(value.length / 4);
+        this.generatedFilesBar.updateItemTokens(
+          this.state.activeFileIndex,
+          activeFile.approxTokens,
+        );
+        this.state.promptText = this.buildCombinedPromptText();
+        this.updateMetrics(this.state.promptText);
+      } else {
+        this.state.promptText = value;
+        this.updateMetrics(value);
+      }
     });
   }
 
   setStatus(msg) {
     this.els.statusBar.textContent = msg;
+  }
+
+  buildCombinedPromptText() {
+    const files = this.state.generatedFiles;
+    if (files.length === 0) return "";
+    if (files.length === 1) return files[0].content || "";
+    return files
+      .map(
+        (f) =>
+          `===== ARQUIVO: ${f.fileName} (~${f.approxTokens} tokens) =====\n\n${f.content}`,
+      )
+      .join("\n\n\n");
+  }
+
+  selectGeneratedFile(index) {
+    const file = this.state.generatedFiles[index];
+    if (!file) return;
+    this.state.activeFileIndex = index;
+    this.els.promptOutput.value = file.content || "";
   }
 
   async loadModes() {
@@ -130,6 +258,7 @@ class ScannerPageController {
       this.els.customTokenLimit.value = cfg.defaultMaxTokens;
     }
 
+    this.state.defaultOutputDir = (cfg?.outputDir || "").trim();
     this.state.splitByFolder = Boolean(cfg?.splitByFolder);
     switch (this.state.splitByFolder) {
       case true:
@@ -179,6 +308,8 @@ class ScannerPageController {
       this.fileListView.setData(scanData.items, this.state.selectedPaths);
       this.updateSelectedCounter();
       this.els.btnGenerate.disabled = false;
+      this.els.btnClearCache.disabled = false;
+      this.updateCacheSavings(null);
       this.setStatus(
         `Projeto "${scanData.projectName}" carregado (${scanData.files.length} arquivos encontrados).`,
       );
@@ -199,10 +330,79 @@ class ScannerPageController {
     this.updateSelectedCounter();
   }
 
+  applyPreset(preset) {
+    if (!this.state.scanData) return;
+    this.state.selectedPaths.clear();
+
+    const patterns = {
+      core: /(^|\/)(core|main|ipc|lib|services?|utils?|api|backend|server)\//i,
+      ui: /(^|\/)(renderer|ui|components?|pages?|views?|styles?|css|assets?)\//i,
+      config:
+        /(^|\/)(config\/|package\.json$|tsconfig|vite\.|webpack\.|eslint|prettier|dockerfile|\.ya?ml$|\.toml$|\.md$)/i,
+    };
+    const regex = patterns[preset];
+    if (!regex) return;
+
+    for (const file of this.state.scanData.files) {
+      if (!file.isReadable) continue;
+      if (regex.test(file.path)) {
+        this.state.selectedPaths.add(file.path);
+      }
+    }
+
+    this.fileListView.render();
+    this.updateSelectedCounter();
+    this.setStatus(
+      `Preset "${preset}" aplicado (${this.state.selectedPaths.size} arquivo(s)).`,
+    );
+  }
+
+  updateFilterSavings(stats) {
+    if (!this.els.filterSavings) return;
+    if (!stats || !stats.active || stats.savedTokens <= 0) {
+      this.els.filterSavings.style.display = "none";
+      this.els.filterSavings.textContent = "";
+      return;
+    }
+    const saved = stats.savedTokens.toLocaleString("pt-BR");
+    this.els.filterSavings.textContent = `Filtros: ~${saved} tok economizados`;
+    this.els.filterSavings.style.display = "inline";
+  }
+
+  updateCacheSavings(stats) {
+    if (!this.els.cacheSavings) return;
+    if (!stats || stats.ignoreCache || stats.savedTokens <= 0) {
+      this.els.cacheSavings.style.display = "none";
+      this.els.cacheSavings.textContent = "";
+      return;
+    }
+
+    const saved = stats.savedTokens.toLocaleString("pt-BR");
+    const pct = stats.savedPercent;
+    const count = stats.unchangedCount;
+    this.els.cacheSavings.textContent = `Economia estimada: ~${saved} tok (${pct}% • ${count} inalterado(s))`;
+    this.els.cacheSavings.style.display = "inline";
+  }
+
+  async handleClearCache() {
+    if (!this.state.scanData?.rootPath) return;
+    const res = await window.rimuscan.clearProjectCache(
+      this.state.scanData.rootPath,
+    );
+    this.updateCacheSavings(null);
+    if (res?.cleared) {
+      this.showTopAlert("Cache do projeto atual limpo com sucesso!");
+      this.setStatus("Cache do projeto atual removido.");
+    } else {
+      this.setStatus("Nenhum cache salvo para este projeto.");
+    }
+  }
+
   clearSelection() {
     this.state.selectedPaths.clear();
     this.fileListView.render();
     this.updateSelectedCounter();
+    this.showTopAlert("Seleção de arquivos limpa com sucesso!");
   }
 
   updateSelectedCounter() {
@@ -230,6 +430,10 @@ class ScannerPageController {
         includeTree: this.els.optIncludeTree.checked,
         removeLineBreaks: this.els.optRemoveBreaks.checked,
         collapseSpaces: this.els.optCollapseSpaces.checked,
+        ignoreCache: this.els.optIgnoreCache.checked,
+        chatMode: this.els.optChatMode.checked,
+        diagnoseFirst: this.els.optDiagnoseFirst.checked,
+        minimalDiff: this.els.optMinimalDiff.checked,
         splitByFolder: Boolean(this.state.splitByFolder),
         maxTokens: this.getMaxTokens(),
       };
@@ -241,15 +445,22 @@ class ScannerPageController {
         userGoal: this.els.userGoal.value,
         treeText: this.state.scanData.treeText,
         selectedPaths: Array.from(this.state.selectedPaths),
+        forcedPaths: Array.from(this.fileListView.forcedPaths || []),
         options,
       });
 
-      this.state.promptText = result.promptText;
       this.state.generatedFiles = result.generatedFiles || [];
-      this.els.promptOutput.value = result.promptText;
+      this.state.activeFileIndex = 0;
+      this.state.promptText = this.buildCombinedPromptText();
+
+      this.generatedFilesBar.setFiles(this.state.generatedFiles, 0);
+      this.els.promptOutput.value =
+        this.state.generatedFiles[0]?.content ?? result.promptText;
       this.els.btnCopy.disabled = false;
       this.els.btnSave.disabled = false;
-      this.updateMetrics(result.promptText);
+      this.updateMetrics(this.state.promptText);
+      this.updateCacheSavings(result.cacheStats);
+      this.updateFilterSavings(result.filterStats);
 
       if (result.cutoff?.message) {
         this.cutoffAlert.render(result.cutoff.level, result.cutoff.message);
@@ -266,44 +477,11 @@ class ScannerPageController {
     }
   }
 
-  async handleCopyPrompt() {
-    if (!this.els.promptOutput.value) return;
-    await navigator.clipboard.writeText(this.els.promptOutput.value);
-    this.setStatus("Conteúdo copiado para a área de transferência!");
-  }
-
-  async handleSaveBundle() {
-    if (this.state.generatedFiles.length === 0) return;
-
-    // Se o usuário editou manualmente no textarea no modo arquivo único, reflete a edição
-    if (this.state.generatedFiles.length === 1) {
-      this.state.generatedFiles[0].content = this.els.promptOutput.value;
-    }
-
-    const res = await window.rimuscan.saveBundle({
-      files: this.state.generatedFiles,
-    });
-
-    switch (Boolean(res?.saved)) {
-      case true:
-        this.state.lastSavedDir =
-          res.count > 1
-            ? res.targetPath
-            : res.targetPath.replace(/[/\\][^/\\]+$/, "");
-        this.setStatus(
-          res.count > 1
-            ? `${res.count} arquivos salvos em ${res.targetPath}`
-            : `Salvo em ${res.targetPath}`,
-        );
-        break;
-      default:
-        this.setStatus("Salvamento cancelado.");
-        break;
-    }
-  }
-
   async handleGoDirectory() {
-    const targetDir = this.state.lastSavedDir || this.state.scanData?.rootPath;
+    const targetDir =
+      this.state.lastSavedDir ||
+      this.state.defaultOutputDir ||
+      this.state.scanData?.rootPath;
     if (!targetDir) {
       this.setStatus("Nenhuma pasta carregada para abrir no diretório.");
       return;
@@ -315,7 +493,7 @@ class ScannerPageController {
       this.setStatus(res?.error || "Não foi possível abrir o diretório.");
     }
   }
-  
+
   showTopAlert(message) {
     if (!this.els.scannerAlert) return;
     clearTimeout(this.alertTimer);
@@ -324,13 +502,6 @@ class ScannerPageController {
     this.alertTimer = setTimeout(() => {
       this.els.scannerAlert.classList.remove("is-visible");
     }, 3500);
-  }
-
-  clearSelection() {
-    this.state.selectedPaths.clear();
-    this.fileListView.render();
-    this.updateSelectedCounter();
-    this.showTopAlert("Seleção de arquivos limpa com sucesso!");
   }
 }
 

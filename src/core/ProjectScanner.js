@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 
 export const DEFAULT_IGNORE_PATTERNS = [
   "node_modules",
@@ -77,6 +78,11 @@ class ProjectScanner {
     return Math.ceil(text.length / 4);
   }
 
+  computeContentHash(content) {
+    if (typeof content !== "string") return null;
+    return crypto.createHash("sha256").update(content, "utf8").digest("hex");
+  }
+
   scan(rootPath) {
     const rootStats = fs.statSync(rootPath);
     if (!rootStats.isDirectory()) {
@@ -116,12 +122,15 @@ class ProjectScanner {
       const isReadable = isText && !tooLarge;
 
       let approxTokens = 0;
+      let contentHash = null;
       if (isReadable) {
         try {
           const content = fs.readFileSync(currentPath, "utf8");
           approxTokens = this.estimateTokens(content);
+          contentHash = this.computeContentHash(content);
         } catch {
           approxTokens = 0;
+          contentHash = null;
         }
       }
 
@@ -137,6 +146,7 @@ class ProjectScanner {
         tooLarge,
         isReadable,
         approxTokens,
+        contentHash,
       };
 
       itemsList.push(fileEntry);
@@ -197,8 +207,11 @@ class ProjectScanner {
     return null;
   }
 
-  readSelectedFiles(selectedPaths, rootPath) {
+  readSelectedFiles(selectedPaths, rootPath, forcedPaths = []) {
     const normalizedRoot = path.resolve(rootPath);
+    const forcedSet = new Set(
+      Array.isArray(forcedPaths) ? forcedPaths : Array.from(forcedPaths || []),
+    );
     const loaded = [];
 
     for (const relPath of selectedPaths) {
@@ -225,17 +238,19 @@ class ProjectScanner {
             "Arquivo binário ou extensão não suportada como texto.",
           content: null,
           tokens: 0,
+          contentHash: null,
         });
         continue;
       }
 
-      if (stats.size > this.maxContentSizeBytes) {
+      if (stats.size > this.maxContentSizeBytes && !forcedSet.has(relPath)) {
         loaded.push({
           path: relPath,
           extension: ext.replace(".", "") || "text",
           skippedReason: `Arquivo excede o limite de ${Math.round(this.maxContentSizeBytes / 1024)} KB.`,
           content: null,
           tokens: 0,
+          contentHash: null,
         });
         continue;
       }
@@ -248,6 +263,7 @@ class ProjectScanner {
           skippedReason: null,
           content,
           tokens: this.estimateTokens(content),
+          contentHash: this.computeContentHash(content),
         });
       } catch (err) {
         loaded.push({
@@ -256,6 +272,7 @@ class ProjectScanner {
           skippedReason: `Erro de leitura: ${err.message}`,
           content: null,
           tokens: 0,
+          contentHash: null,
         });
       }
     }

@@ -17,12 +17,14 @@ export default class FileListView {
     this.onSelectionChange = onSelectionChange;
     this.items = [];
     this.selectedPaths = new Set();
+    this.forcedPaths = new Set();
     this.query = "";
   }
 
   setData(items, selectedPaths) {
     this.items = Array.isArray(items) ? items : [];
     this.selectedPaths = selectedPaths;
+    this.forcedPaths.clear();
     this.render();
   }
 
@@ -82,14 +84,22 @@ export default class FileListView {
   `;
         }
 
+        const isForced = this.forcedPaths.has(item.path);
+        const canForce = !item.isReadable && item.isText && item.tooLarge;
         const checked = this.selectedPaths.has(item.path) ? "checked" : "";
-        const disabled = !item.isReadable ? "disabled" : "";
-        const rowClass = !item.isReadable ? "tree-row is-disabled" : "tree-row";
+        const disabled = !item.isReadable && !isForced ? "disabled" : "";
+        const rowClass =
+          !item.isReadable && !isForced ? "tree-row is-disabled" : "tree-row";
         const meta = item.isReadable
           ? `~${item.approxTokens} tok`
-          : item.tooLarge
-            ? "grande"
-            : "binário";
+          : isForced
+            ? "forçado"
+            : item.tooLarge
+              ? "grande"
+              : "binário";
+        const forceBtn = canForce
+          ? `<button type="button" class="btn btn-ghost" data-force-path="${item.path}" style="padding: 2px 6px; font-size: 11px;">${isForced ? "Remover" : "Forçar"}</button>`
+          : "";
 
         return `
           <div class="${rowClass}" style="padding-left: ${8 + indentPx}px;">
@@ -103,7 +113,7 @@ export default class FileListView {
               ${FILE_SVG}
               <span class="item-name">${item.name}</span>
             </label>
-            <span class="item-meta">${meta}</span>
+            <span class="item-meta" style="display: inline-flex; align-items: center; gap: 6px;">${forceBtn}${meta}</span>
           </div>
         `;
       })
@@ -131,6 +141,27 @@ export default class FileListView {
             }
           }
 
+          this.render();
+          if (this.onSelectionChange) {
+            this.onSelectionChange();
+          }
+        });
+      });
+
+    this.containerEl
+      .querySelectorAll('button[data-force-path]')
+      .forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const filePath = e.currentTarget.getAttribute("data-force-path");
+          if (this.forcedPaths.has(filePath)) {
+            this.forcedPaths.delete(filePath);
+            this.selectedPaths.delete(filePath);
+          } else {
+            this.forcedPaths.add(filePath);
+            this.selectedPaths.add(filePath);
+          }
           this.render();
           if (this.onSelectionChange) {
             this.onSelectionChange();
